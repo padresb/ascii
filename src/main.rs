@@ -3,6 +3,23 @@
 mod grid;
 mod store;
 mod view;
+mod help;
+
+pub const SUBTITLE: &str = "Draw pictures with text";
+pub const GUIDE: &[(&str, &str)] = &[
+    ("Draw a diagram",
+     "Drag between opposite corners to draw a box. Make another box, choose Line and drag from one edge to the other. The lines join automatically."),
+    ("Add a label",
+     "Choose Type, tap inside a box and use the keyboard. Each character fills one cell. Use the arrows to move and Done to return to drawing."),
+    ("Try a symbol",
+     "Choose a color, tap a symbol and drag across cells to repeat it. Use Erase to remove marks."),
+    ("Follow the flow",
+     "Choose Arrow and drag toward a box. Leave a free cell for the arrowhead."),
+    ("Try an example",
+     "Tap Files, then Open example. Edit the sample or use New to start fresh."),
+    ("Share a drawing",
+     "Save creates a plain text copy. Export keeps terminal colors. Use a fixed-width font to keep the columns aligned."),
+];
 
 use grid::{walk, Grid, Point, CELLS, COLS, ROWS, PALETTE};
 use store::Store;
@@ -334,17 +351,27 @@ fn main() -> io::Result<()> {
     let events = violet::events()?;
     let mut app = App::open(Path::new("/data"));
     let (fonts, keys) = (Typography::load(), Fonts::load());
+    let mut guide = help::Guide::default();
     let mut draw = true;
     loop {
+        draw |= guide.tick();
         if draw {
-            view::draw(&app, &mut canvas, &fonts, &keys);
+            if !guide.open() {
+                view::draw(&app, &mut canvas, &fonts, &keys);
+            }
+            guide.draw(&mut canvas, &fonts);
             screen.show_all(&canvas);
         }
-        draw = match events.recv_timeout(app.wake()) {
+        draw = match events.recv_timeout(guide.wait(app.wake())) {
             Ok(e) if e.kind == device::LIFECYCLE && e.value == device::QUIT => {
                 app.finish();
                 return Ok(());
             }
+            Ok(e) if e.kind == device::LIFECYCLE => {
+                guide.cancel_touch();
+                app.event(&e)
+            }
+            Ok(e) if guide.handle(&e, !app.library && app.stroke.is_none() && app.pressed.is_none() && !app.on_keys) => true,
             Ok(e) => app.event(&e),
             Err(RecvTimeoutError::Timeout) => { app.tick(); true }
             Err(RecvTimeoutError::Disconnected) => { app.finish(); return Ok(()); }

@@ -305,7 +305,7 @@ fn palette_hits_and_saved_drawings_are_reachable() {
     }
     for i in 0..7 { tap(&mut app,32+49*i,677); assert_eq!(app.ink, i as u8); }
     let before = app.sheet.grid.clone();
-    for _ in 0..7 { tap(&mut app,310,57); }
+    for _ in 0..7 { tap(&mut app,280,57); }
     tap(&mut app,220,522);
     tap(&mut app,42,57);
     assert_eq!(app.files.len(),7);
@@ -350,4 +350,17 @@ fn render_editor_library_and_keyboard() {
             fs::write(Path::new(&output).join(format!("{name}.bmp")),data).unwrap();
         }
     }
+}
+
+#[test]
+fn info_target_is_separate_from_save_even_with_keyboard_up() {
+    let tmp = Temp::new("guide");
+    let mut app = App::open(&tmp.0);
+    for tool in [Tool::Box, Tool::Type] {
+        app.select(tool);
+        assert_eq!(view::hit(&app,668,100), None);
+        assert_eq!(view::hit(&app,560,100), Some(Action::Save));
+    }
+    app.perform(Action::Files);
+    assert_eq!(view::hit(&app,640,100), Some(Action::New));
 }

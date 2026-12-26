@@ -32,8 +32,10 @@ pub fn hit(app: &App, x: i32, y: i32) -> Option<Action> {
     let (x,y) = (x/2,y/2);
     if !(8..352).contains(&x) { return None; }
     if (34..82).contains(&y) {
-        if x < 85 { return Some(if app.library { Back } else { Files }); }
-        if x >= 275 { return Some(if app.library { New } else { Save }); }
+        if app.library && x < 85 { return Some(Back); }
+        if !app.library && x < 65 { return Some(Files); }
+        if app.library && x >= 275 { return Some(New); }
+        if !app.library && (251..310).contains(&x) { return Some(Save); }
     }
     if app.library {
         return match y {
@@ -161,7 +163,7 @@ fn board(app: &App, c: &mut Canvas, f: &Typography) {
         c.fill(st::rect(67.,257.,226.,126.),PAPER);
         diagram_icon(c,280,543,PAPER);
         label(c,f,"Drag to draw a box",180.,304.,DARK);
-        f.label_mid(c,fp::t().caption,"Find a sample diagram in Files",67.,293.,331.,SOFT);
+        f.label_mid(c,fp::t().caption,"Then tap Type to label it.",67.,293.,331.,SOFT);
     }
 }
 
@@ -237,15 +239,16 @@ fn library(app: &App, c: &mut Canvas, f: &Typography) {
 
 pub fn draw(app: &App, c: &mut Canvas, f: &Typography, keys: &Fonts) {
     c.fill(c.bounds(),BG);
-    let title = if app.library { "Drawings" } else { "Text Art" };
-    st::name(c,f,title,st::NAME_TOP);
     if app.library {
+        st::name(c,f,"Drawings",st::NAME_TOP);
         button(app,c,f,Back,[9.,37.,72.,44.],"Back");
         button(app,c,f,New,[279.,37.,72.,44.],"New");
         library(app,c,f);
     } else {
-        button(app,c,f,Files,[9.,37.,72.,44.],"Files");
-        button(app,c,f,Save,[279.,37.,72.,44.],"Save");
+        crate::help::header_ink(c,f,"Text Art",crate::SUBTITLE,DARK,SOFT);
+        for (act, name, x) in [(Files, "Files", 36.), (Save, "Save", 280.)] {
+            label(c,f,name,x,35.,if app.pressed == Some(act) { SOFT } else { DARK });
+        }
         tools(app,c,f);
         board(app,c,f);
     }
@@ -258,6 +261,7 @@ pub fn draw(app: &App, c: &mut Canvas, f: &Typography, keys: &Fonts) {
             format!("Row {} of {}    ·    Column {} of {}",p.1+1,ROWS,p.0+1,COLS)
         } else {
             match app.tool {
+                Tool::Box if app.sheet.grid.is_empty() => "Tap Files to open a sample diagram.",
                 Tool::Box => "Drag between opposite corners",
                 Tool::Line => "Drag a line through boxes and wires",
                 Tool::Arrow => "Drag from the tail to the arrowhead",
